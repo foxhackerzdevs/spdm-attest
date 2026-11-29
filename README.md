@@ -25,7 +25,7 @@ In modern sovereign AI infrastructure, multi-tenant GPU clusters (NVIDIA H100/H2
 +----------------------------------------------------------------------------------------------------+
 |                               FOX HACKERZ ZERO-TRUST SOVEREIGN AI STACK                            |
 +----------------------------------------------------------------------------------------------------+
-|  Layer 4: Artifact Gate  | stverify     | Model weight (.safetensors) parallel Ed25519 signer/gate|
+|  Layer 4: Artifact Gate  | stverify     | Model weight (.safetensors) parallel Ed25519 signer/gate |
 |  Layer 3: Fabric Guard   | enclave-xdp  | eBPF/XDP driver-level RoCEv2 (UDP/4791) & CIDR monitor   |
 |  Layer 1/2: Attestation  | spdm-attest  | PCIe SPDM 1.2/1.3 quote, DICE cert chain & PCR baseline  |
 +----------------------------------------------------------------------------------------------------+
@@ -184,6 +184,23 @@ if report.success {
     println!("Hardware verified: {}", report.responder_algo);
 }
 ```
+
+---
+
+## ⚡ Benchmarks
+
+`spdm-attest` includes a [`criterion`](https://crates.io/crates/criterion) benchmark suite in [`benches/spdm_bench.rs`](./benches/spdm_bench.rs) measuring SPDM wire-format parsing and full NIST P-384 attestation verification:
+
+```bash
+cargo bench
+```
+
+Sample results (AMD Ryzen 3 7330U, Windows x86_64):
+
+| Benchmark | Workload | Mean Latency |
+| :--- | :--- | :---: |
+| `spdm_measurements_parse_4_blocks` | Zero-alloc-style SPDM 1.2 4-block wire decode | **`761.5 ns`** |
+| `spdm_verify_attestation_p384_chain_and_golden` | X.509 chain + ECDSA P-384 quote + nonce + golden baseline | **`6.18 ms`** |
 
 ---
 
