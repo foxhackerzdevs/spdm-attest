@@ -52,6 +52,12 @@ In modern sovereign AI infrastructure, multi-tenant GPU clusters (NVIDIA H100/H2
 cargo install spdm-attest
 ```
 
+### Container Image (GHCR)
+Static `FROM scratch` container images (non-root UID `65532`) are published to GitHub Container Registry ([`ghcr.io/foxhackerzdevs/spdm-attest`](https://github.com/foxhackerzdevs/spdm-attest/pkgs/container/spdm-attest)):
+```bash
+docker pull ghcr.io/foxhackerzdevs/spdm-attest:latest
+```
+
 ### From Source
 ```bash
 git clone https://github.com/foxhackerzdevs/spdm-attest.git
