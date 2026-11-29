@@ -3,3 +3,4 @@ test_bundle/
 evidence/
 *.bin
 *.hex
+.superbot/
