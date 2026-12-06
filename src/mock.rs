@@ -33,6 +33,18 @@ pub struct MockAttestationBundle {
 
 /// Generates a realistic mock SPDM 1.2 attestation evidence bundle with ECDSA P-384.
 pub fn generate_mock_bundle(platform_name: &str) -> Result<MockAttestationBundle, MockError> {
+    let mut nonce = [0u8; 32];
+    for (i, byte) in nonce.iter_mut().enumerate() {
+        *byte = (i * 7 + 13) as u8;
+    }
+    generate_mock_bundle_with_nonce(platform_name, nonce)
+}
+
+/// Generates a realistic mock SPDM 1.2 attestation evidence bundle using a caller-supplied nonce.
+pub fn generate_mock_bundle_with_nonce(
+    platform_name: &str,
+    nonce: [u8; 32],
+) -> Result<MockAttestationBundle, MockError> {
     // 1. Generate Root CA (e.g., Manufacturer Root CA)
     let root_key = KeyPair::generate_for(&PKCS_ECDSA_P384_SHA384)?;
     let mut root_params = CertificateParams::default();
@@ -122,11 +134,6 @@ pub fn generate_mock_bundle(platform_name: &str) -> Result<MockAttestationBundle
     );
 
     // 5. Create SPDM Quote with Nonce
-    let mut nonce = [0u8; 32];
-    for (i, byte) in nonce.iter_mut().enumerate() {
-        *byte = (i * 7 + 13) as u8;
-    }
-
     let header = SpdmHeader::new(
         SPDM_VERSION_1_2,
         CODE_MEASUREMENTS,

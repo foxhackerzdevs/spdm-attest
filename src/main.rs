@@ -97,6 +97,25 @@ enum Commands {
         #[arg(long, default_value = "p384")]
         algo: String,
     },
+
+    /// Probe a PCIe GPU endpoint over Linux DOE (/dev/doe* or BDF) and fetch a live SPDM quote
+    Probe {
+        /// PCIe DOE character device (/dev/doe0) or PCI BDF (0000:01:00.0)
+        #[arg(short, long, default_value = "/dev/doe0")]
+        device: String,
+
+        /// Optional output path to write the raw SPDM quote binary
+        #[arg(short, long)]
+        out_quote: Option<PathBuf>,
+
+        /// Use in-memory mock PCIe DOE loopback responder (works on non-Linux/CI hosts)
+        #[arg(long)]
+        mock: bool,
+
+        /// Platform name when running with --mock
+        #[arg(long, default_value = "NVIDIA-H100-SXM5-CC")]
+        platform: String,
+    },
 }
 
 fn parse_nonce(hex_str: &str) -> Result<[u8; 32], String> {
@@ -399,6 +418,84 @@ fn main() -> ExitCode {
                     ExitCode::FAILURE
                 }
             }
+        }
+
+        Commands::Probe {
+            device,
+            out_quote,
+            mock,
+            platform,
+        } => {
+            use rand::RngCore;
+            use spdm_attest::doe::{
+                build_get_measurements_doe_request, build_get_version_doe_request, DoeFrame,
+                DoeTransport, LinuxDoeTransport, MockDoeTransport,
+            };
+
+            let mut nonce = [0u8; 32];
+            rand::rngs::OsRng.fill_bytes(&mut nonce);
+
+            let mut transport: Box<dyn DoeTransport> = if mock {
+                Box::new(MockDoeTransport::new(&platform))
+            } else {
+                match LinuxDoeTransport::open(&device) {
+                    Ok(t) => Box::new(t),
+                    Err(e) => {
+                        eprintln!("❌ Failed to open PCIe DOE device '{}': {}", device, e);
+                        return ExitCode::FAILURE;
+                    }
+                }
+            };
+
+            // 1. SPDM GET_VERSION over PCIe DOE
+            let ver_req = build_get_version_doe_request();
+            let ver_resp_frame = match transport.exchange(&ver_req) {
+                Ok(f) => f,
+                Err(e) => {
+                    eprintln!("❌ DOE GET_VERSION failed: {}", e);
+                    return ExitCode::FAILURE;
+                }
+            };
+            if let Err(e) = DoeFrame::decode_spdm(&ver_resp_frame) {
+                eprintln!("❌ Invalid DOE VERSION response: {}", e);
+                return ExitCode::FAILURE;
+            }
+
+            // 2. SPDM GET_MEASUREMENTS over PCIe DOE
+            let meas_req = build_get_measurements_doe_request(nonce);
+            let meas_resp_frame = match transport.exchange(&meas_req) {
+                Ok(f) => f,
+                Err(e) => {
+                    eprintln!("❌ DOE GET_MEASUREMENTS failed: {}", e);
+                    return ExitCode::FAILURE;
+                }
+            };
+            let quote_bytes = match DoeFrame::decode_spdm(&meas_resp_frame) {
+                Ok(q) => q,
+                Err(e) => {
+                    eprintln!("❌ Invalid DOE MEASUREMENTS response: {}", e);
+                    return ExitCode::FAILURE;
+                }
+            };
+
+            println!("============================================================");
+            println!(
+                " 🔌 PCIe DOE Hardware Probe ({})",
+                if mock { "mock-loopback" } else { &device }
+            );
+            println!("============================================================");
+            println!("Challenge Nonce : {}", hex::encode(nonce));
+            println!("SPDM Quote Size : {} bytes", quote_bytes.len());
+
+            if let Some(ref path) = out_quote {
+                if let Err(e) = fs::write(path, quote_bytes) {
+                    eprintln!("Error writing quote to '{:?}': {}", path, e);
+                    return ExitCode::FAILURE;
+                }
+                println!("Saved Quote To  : {:?}", path);
+            }
+            println!("============================================================");
+            ExitCode::SUCCESS
         }
     }
 }

@@ -36,6 +36,7 @@ In modern sovereign AI infrastructure, multi-tenant GPU clusters (NVIDIA H100/H2
 ## ✨ Features
 
 - **DMTF SPDM 1.2 / 1.3 Wire-Format Parser:** Strict binary decoding of `MEASUREMENTS` responses, `MeasurementBlocks`, DMTF metric records, and nonces.
+- **PCIe DOE Hardware Transport (`probe`):** PCI-SIG Data Object Exchange (8-byte DW0/DW1) framing over Linux `/dev/doe*` & sysfs DOE mailboxes (`/sys/bus/pci/devices/<bdf>/doe0`), plus `--mock` loopback mode for CI.
 - **Cryptographic Quote Verification:** Supports NIST P-384 (`TPM_ALG_ECDSA_ECC_NIST_P384`), NIST P-256, and Ed25519 quote signatures.
 - **X.509 / DICE Certificate Chain Validation:** Validates device identity certificates through intermediate CAs up to a trusted hardware manufacturer Root CA.
 - **Replay Protection:** Enforces fresh 32-byte initiator challenge nonces to prevent recorded quote replays.
@@ -80,12 +81,21 @@ Generated artifacts:
 - `nonce.hex`: Fresh 32-byte challenge nonce
 - `golden.json`: Golden baseline manifest
 
-### 2. Inspect SPDM Quote Structure
+### 2. Probe a PCIe GPU Endpoint over Linux DOE
+```bash
+# Live hardware probe on Linux (/dev/doe0 or PCI BDF 0000:01:00.0)
+sudo spdm-attest probe --device /dev/doe0 --out-quote ./evidence/quote.bin
+
+# Or test DOE challenge-response locally using mock loopback
+spdm-attest probe --mock --out-quote ./evidence/quote.bin
+```
+
+### 3. Inspect SPDM Quote Structure
 ```bash
 spdm-attest inspect --quote ./evidence/quote.bin
 ```
 
-### 3. Verify Attestation Quote & Golden Measurements
+### 4. Verify Attestation Quote & Golden Measurements
 ```bash
 spdm-attest verify \
   --quote ./evidence/quote.bin \
