@@ -1,6 +1,6 @@
 [package]
 name = "spdm-attest"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 authors = ["Abhrankan Chakrabarti <abhrankan2000@gmail.com>"]
 description = "Hardware-rooted PCIe SPDM 1.2/1.3 attestation quote and measurement validator for Confidential GPU computing."
