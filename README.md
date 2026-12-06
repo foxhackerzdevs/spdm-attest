@@ -130,7 +130,7 @@ Hardware Measurements:
 ============================================================
 ```
 
-### 4. Machine-Readable JSON Output (for KMS Hook Scripts)
+### 5. Machine-Readable JSON Output (for KMS Hook Scripts)
 ```bash
 spdm-attest verify --quote ./evidence/quote.bin \
   --cert-chain ./evidence/cert_chain.pem \
